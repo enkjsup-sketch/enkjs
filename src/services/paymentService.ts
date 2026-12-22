@@ -72,7 +72,8 @@ export async function getYoupiPaymentStatus(
   return res.json();
 }
 
-export const DEFAULT_ENKJS_UPI_ID = '6307804087@ptsbi';
+export const DEFAULT_ENKJS_UPI_ID = '6394610880-3@axl';
+export const DEFAULT_ENKJS_PAYEE_NAME = 'GEETA KUMARI';
 
 export function buildUpiDeepLink(params: {
   amount: string;
@@ -81,7 +82,7 @@ export function buildUpiDeepLink(params: {
   upiId?: string;
 }): string {
   const pa = encodeURIComponent(params.upiId || DEFAULT_ENKJS_UPI_ID);
-  const pn = encodeURIComponent('ENKJS');
+  const pn = encodeURIComponent(DEFAULT_ENKJS_PAYEE_NAME);
   const am = encodeURIComponent(Number(params.amount || 0).toFixed(2));
   const tn = encodeURIComponent(params.note.replace(/[^a-zA-Z0-9 ._-]/g, ' ').trim() || 'ENKJS Fee');
   const tr = encodeURIComponent(params.orderId.replace(/[^a-zA-Z0-9_-]/g, ''));

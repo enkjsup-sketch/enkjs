@@ -170,34 +170,37 @@ const DirectUpiPanel: React.FC<DirectUpiPanelProps> = ({
             </p>
             <p style={{ margin: 0, fontSize: 12, color: '#555', lineHeight: 1.45 }}>
               Open <strong>{paymentApp}</strong> → scan this QR (or save QR &amp; pick from Gallery), or copy UPI ID{' '}
-              <strong>{upiId}</strong> and pay directly.
+              <strong>{upiId}</strong> (<strong>GEETA KUMARI</strong>) and pay directly.
             </p>
           </div>
-          {qrDataUrl && (
-            <div style={{ textAlign: 'center', background: '#fff', padding: 8, borderRadius: 12, border: '1px solid #e5e4df' }}>
-              <img
-                src={qrDataUrl}
-                alt="UPI Payment QR"
-                style={{ width: 128, height: 128, display: 'block', borderRadius: 6 }}
-              />
-              <a
-                href={qrDataUrl}
-                download={`ENKJS_UPI_QR_${amount}.png`}
-                style={{
-                  marginTop: 6,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  fontSize: 11,
-                  fontWeight: 600,
-                  color: '#141414',
-                  textDecoration: 'underline',
-                }}
-              >
-                <Download size={11} /> Save QR
-              </a>
-            </div>
-          )}
+          <div style={{ textAlign: 'center', background: '#fff', padding: 8, borderRadius: 12, border: '1px solid #e5e4df' }}>
+            <img
+              src="/enkjs-upi-qr.jpg?v=2"
+              onError={(e) => {
+                if (qrDataUrl && e.currentTarget.src !== qrDataUrl) {
+                  e.currentTarget.src = qrDataUrl;
+                }
+              }}
+              alt="UPI Payment QR"
+              style={{ width: 128, height: 128, display: 'block', borderRadius: 6 }}
+            />
+            <a
+              href="/enkjs-upi-qr.jpg"
+              download="ENKJS_PhonePe_QR.jpg"
+              style={{
+                marginTop: 6,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                fontSize: 11,
+                fontWeight: 600,
+                color: '#141414',
+                textDecoration: 'underline',
+              }}
+            >
+              <Download size={11} /> Save QR
+            </a>
+          </div>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
