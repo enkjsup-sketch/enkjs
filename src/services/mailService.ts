@@ -11,6 +11,14 @@ export interface SendMailResult {
 
 const ADMIN_PRIMARY_EMAIL = 'enkjsup@gmail.com';
 
+const getPortalLogoUrl = () =>
+  typeof window !== 'undefined' && window.location?.origin
+    ? `${window.location.origin}/enkjs-logo.jpg`
+    : 'https://enkjs.vercel.app/enkjs-logo.jpg';
+
+const emailLogoImg = (size = 48) =>
+  `<img src="${esc(getPortalLogoUrl())}" alt="E.N.K.J.S Logo" width="${size}" height="${size}" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;display:block;border:2px solid rgba(255,255,255,0.28);flex-shrink:0;" />`;
+
 const esc = (v: string | number | undefined) =>
   String(v ?? '')
     .replace(/&/g, '&amp;')
@@ -73,10 +81,13 @@ export const buildInvoiceHtml = (inv: InvoiceRecord): string => {
 <body style="margin:0;padding:24px;background:#f5f4f0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#141414;">
   <div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e5e4df;border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,0.06);">
     <div style="background:#141414;color:#ffffff;padding:28px 32px;display:flex;justify-content:space-between;align-items:flex-start;">
-      <div>
-        <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:#a3a3a0;">Official Receipt &amp; Invoice</div>
-        <h1 style="margin:6px 0 2px;font-size:24px;font-weight:700;">E.N.K.J.S. Sewa Samiti</h1>
-        <p style="margin:0;font-size:12.5px;color:#d4d3ce;">Er. Kamla Kant Jan Kalyan Sewa Samiti • Varanasi</p>
+      <div style="display:flex;align-items:center;gap:14px;">
+        ${emailLogoImg(52)}
+        <div>
+          <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:#a3a3a0;">Official Receipt &amp; Invoice</div>
+          <h1 style="margin:6px 0 2px;font-size:24px;font-weight:700;">E.N.K.J.S. Sewa Samiti</h1>
+          <p style="margin:0;font-size:12.5px;color:#d4d3ce;">Er. Kamla Kant Jan Kalyan Sewa Samiti • Varanasi</p>
+        </div>
       </div>
       <div style="text-align:right;">
         <div style="font-size:12px;color:#a3a3a0;">Invoice No.</div>
@@ -185,7 +196,10 @@ export const getActiveAdminEmails = (): string[] => {
 export const sendOtpVerificationEmail = async (email: string, otpCode: string): Promise<SendMailResult> => {
   const html = `
     <div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e5e4df;border-radius:16px;background:#fff;">
-      <h2 style="margin:0 0 8px;color:#141414;">E.N.K.J.S. Email Verification</h2>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+        ${emailLogoImg(44)}
+        <h2 style="margin:0;color:#141414;">E.N.K.J.S. Email Verification</h2>
+      </div>
       <p style="color:#4a4945;font-size:14px;">Use this 6-digit OTP code to verify your email address on the E.N.K.J.S Membership Portal:</p>
       <div style="margin:18px 0;padding:16px;text-align:center;font-size:28px;font-weight:800;letter-spacing:0.25em;background:#141414;color:#fff;border-radius:12px;">${esc(otpCode)}</div>
       <p style="color:#7d7c79;font-size:12px;">If you did not request this verification, please ignore this email.</p>
@@ -310,7 +324,10 @@ export const notifyAdminNewRegistration = async (reg: RegistrationData, invoice:
   const feeAmt = reg.role === 'adhyaksh' ? 200 : 100;
   const html = `
     <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e5e4df;border-radius:16px;background:#fff;">
-      <h2 style="margin:0 0 8px;color:#141414;">New Member Registration Alert — E.N.K.J.S</h2>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+        ${emailLogoImg(44)}
+        <h2 style="margin:0;color:#141414;">New Member Registration Alert — E.N.K.J.S</h2>
+      </div>
       <p style="font-size:14px;color:#4a4945;">Full client &amp; member details have been logged in Supabase:</p>
       <table style="width:100%;border-collapse:collapse;font-size:13.5px;margin-top:12px;">
         <tr><td style="padding:6px 0;color:#7d7c79;">Full Name</td><td><strong>${esc(reg.fullName)}</strong></td></tr>
@@ -369,9 +386,12 @@ export const broadcastEventPlanToMembers = async (params: {
 
   const html = `
     <div style="font-family:sans-serif;max-width:640px;margin:0 auto;padding:24px;border:1px solid #e5e4df;border-radius:16px;background:#fff;">
-      <div style="background:#141414;color:#fff;padding:20px 24px;border-radius:12px 12px 0 0;">
-        <div style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a3a3a0;">E.N.K.J.S. Official Schedule</div>
-        <h2 style="margin:6px 0 0;">${esc(params.title)}</h2>
+      <div style="background:#141414;color:#fff;padding:20px 24px;border-radius:12px 12px 0 0;display:flex;align-items:center;gap:14px;">
+        ${emailLogoImg(48)}
+        <div>
+          <div style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a3a3a0;">E.N.K.J.S. Official Schedule</div>
+          <h2 style="margin:6px 0 0;">${esc(params.title)}</h2>
+        </div>
       </div>
       <div style="padding:20px 4px;">
         ${params.extraNote ? `<p style="font-size:14px;color:#333;margin-bottom:14px;">${esc(params.extraNote)}</p>` : ''}
@@ -439,7 +459,10 @@ export const emailMemberDossierToAdmin = async (params: {
 
   const html = `
     <div style="font-family:sans-serif;max-width:720px;margin:0 auto;padding:24px;border:1px solid #e5e4df;border-radius:16px;background:#fff;">
-      <h2 style="margin:0 0 6px;">E.N.K.J.S Complete Client &amp; Member Report</h2>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
+        ${emailLogoImg(44)}
+        <h2 style="margin:0;">E.N.K.J.S Complete Client &amp; Member Report</h2>
+      </div>
       <p style="font-size:13px;color:#555;">
         Members: <strong>${params.registrations.length}</strong> • Monthly Donations Collected: <strong>₹${totalDonations.toLocaleString('en-IN')}</strong> • Invoices Issued: <strong>${params.invoices.length}</strong>
       </p>

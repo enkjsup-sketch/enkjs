@@ -285,17 +285,6 @@ const initials = (name: string) =>
 const hms = (s: number) =>
   [s / 3600, (s % 3600) / 60, s % 60].map((v) => String(Math.floor(v)).padStart(2, '0')).join(':');
 
-function Logo({ className = '' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 32 32" className={className} fill="none" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3.5" y="3.5" width="25" height="25" rx="8.5" />
-      <path d="M16 23.5v-9" />
-      <path d="M16 16c0-4.2 2.9-6.9 7-6.9 0 4.2-2.9 6.9-7 6.9Z" />
-      <path d="M16 19c0-3.3-2.3-5.4-5.6-5.4 0 3.3 2.3 5.4 5.6 5.4Z" />
-    </svg>
-  );
-}
-
 function Avatar({ name, tint, photo, size = 44 }: { name: string; tint: string; photo?: string; size?: number }) {
   return (
     <span
@@ -376,7 +365,7 @@ export default function FernlyAdminDashboard({
   onBackToPortal,
   onDataChange,
 }: FernlyAdminDashboardProps) {
-  const [loginEmail, setLoginEmail] = useState('');
+  const [loginEmail, setLoginEmail] = useState('enkjsup@gmail.com');
   const [loginPin, setLoginPin] = useState('');
   const [authError, setAuthError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
@@ -1113,7 +1102,7 @@ export default function FernlyAdminDashboard({
             to: currentAdmin?.email || 'enkjsup@gmail.com',
             bcc: recipients,
             subject: `[E.N.K.J.S Notice] ${bcTitle.trim() || 'Portal Update'}`,
-            html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e5e4df;border-radius:16px;"><h2>${bcTitle.trim()}</h2><p>${bcMessage.trim() || 'Official update from E.N.K.J.S. Sewa Samiti.'}</p></div>`,
+            html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e5e4df;border-radius:16px;"><div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;"><img src="${typeof window !== 'undefined' ? `${window.location.origin}/enkjs-logo.jpg` : ''}" alt="E.N.K.J.S" width="44" height="44" style="border-radius:50%;object-fit:cover;" /><h2 style="margin:0;">${bcTitle.trim()}</h2></div><p>${bcMessage.trim() || 'Official update from E.N.K.J.S. Sewa Samiti.'}</p></div>`,
             text: `${bcTitle.trim()}\n\n${bcMessage.trim()}`,
           })
         : { delivered: false, provider: 'outbox' as const, recipients: [] };
@@ -1264,9 +1253,16 @@ export default function FernlyAdminDashboard({
               <ArrowLeft className="h-3.5 w-3.5" /> Back to Portal
             </button>
           )}
-          <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--fy-text)]">
-            ADMIN 2FA AUTHENTICATION
-          </span>
+          <div className="mb-2 flex items-center gap-2.5">
+            <img
+              src="/enkjs-logo.jpg"
+              alt="E.N.K.J.S. Logo"
+              className="h-9 w-9 rounded-full object-cover ring-1 ring-black/10"
+            />
+            <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--fy-text)]">
+              ADMIN 2FA AUTHENTICATION
+            </span>
+          </div>
           <h1 className="mt-1 text-[26px] font-semibold tracking-[-0.03em]">
             {pendingAdmin ? 'Two-Factor Verification' : 'Sign in to Admin Panel'}
           </h1>
@@ -1408,7 +1404,11 @@ export default function FernlyAdminDashboard({
           {/* Sidebar */}
           <aside className="fy-glass fy-scroll hidden h-full w-[238px] flex-none flex-col overflow-y-auto rounded-[26px] bg-muted pb-[18px] pt-[22px] lg:flex">
             <div className="flex items-center gap-3 px-[24px]">
-              <Logo className="h-9 w-9 text-[var(--fy-mark)]" />
+              <img
+                src="/enkjs-logo.jpg"
+                alt="E.N.K.J.S. Logo"
+                className="h-9 w-9 rounded-full object-cover ring-1 ring-black/10"
+              />
               <span className="truncate text-[20px] font-semibold tracking-[-0.03em]">E.N.K.J.S</span>
             </div>
 

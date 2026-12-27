@@ -290,8 +290,11 @@ export function OrbitHero({
             style={{ cursor: "pointer" }}
             onClick={() => onNavClick?.("home")}
           >
-            {brand}
-            <sup>°</sup>
+            <img src="/enkjs-logo.jpg" alt="E.N.K.J.S. Logo" className="oh-logo-img" />
+            <span>
+              {brand}
+              <sup>°</sup>
+            </span>
           </a>
           <div className="oh-nav-actions">
             {onNotificationsClick && (

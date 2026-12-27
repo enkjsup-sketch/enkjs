@@ -16,7 +16,10 @@ const PortalFooter: React.FC = () => {
           {/* Col 1: Verified Organization Identity */}
           <div className="pf-brand-col">
             <div className="pf-logo">
-              Engineer Kamla Kant Ji Seva Samiti <span>(E.N.K.J.S.)</span>
+              <img src="/enkjs-logo.jpg" alt="E.N.K.J.S. Logo" className="pf-logo-img" />
+              <div>
+                Engineer Kamla Kant Ji Seva Samiti <span>(E.N.K.J.S.)</span>
+              </div>
             </div>
             <p className="pf-org-sub">इंजी. कमला कांत जी सेवा समिति • जन सेवा</p>
             <p className="pf-desc">

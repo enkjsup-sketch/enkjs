@@ -60,7 +60,24 @@ const MembershipForm: React.FC<MembershipFormProps> = ({
   const [otpError, setOtpError] = useState<string | null>(null);
 
   const [age, setAge] = useState(initialData?.age || '');
+  const [dob, setDob] = useState('');
   const [rollNumber, setRollNumber] = useState(initialData?.rollNumber || '');
+
+  const handleDobChange = (nextDob: string) => {
+    setDob(nextDob);
+    if (!nextDob) return;
+    const birth = new Date(`${nextDob}T00:00:00`);
+    if (Number.isNaN(birth.getTime())) return;
+    const today = new Date();
+    let computed = today.getFullYear() - birth.getFullYear();
+    const m = today.getMonth() - birth.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {
+      computed -= 1;
+    }
+    if (computed >= 0) {
+      setAge(String(computed));
+    }
+  };
   const [address, setAddress] = useState(initialData?.address || '');
 
   const [adhaarCard, setAdhaarCard] = useState<string | undefined>(initialData?.adhaarCard);
@@ -522,14 +539,26 @@ const MembershipForm: React.FC<MembershipFormProps> = ({
 
             <div className="mf-two-col">
               <div className="mf-field-group">
-                <label className="mf-label">Age *</label>
-                <input
-                  className="mf-input"
-                  type="number"
-                  placeholder="e.g. 28"
-                  value={age}
-                  onChange={(e) => setAge(e.target.value)}
-                />
+                <label className="mf-label">Date of Birth (Calendar) &amp; Age *</label>
+                <div className="mf-inline-row" style={{ gap: 8 }}>
+                  <input
+                    className="mf-input"
+                    type="date"
+                    max={new Date().toISOString().split('T')[0]}
+                    value={dob}
+                    onChange={(e) => handleDobChange(e.target.value)}
+                    title="Select Date, Month & Year"
+                    style={{ flex: 1.4, minWidth: 145 }}
+                  />
+                  <input
+                    className="mf-input"
+                    type="number"
+                    placeholder="Age"
+                    value={age}
+                    onChange={(e) => setAge(e.target.value)}
+                    style={{ flex: 0.7, minWidth: 74 }}
+                  />
+                </div>
               </div>
               <div className="mf-field-group">
                 <label className="mf-label">Roll / ID Number (Optional)</label>

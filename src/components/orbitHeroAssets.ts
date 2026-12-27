@@ -28,7 +28,8 @@ export const CSS = `
 .oh .abs{position:absolute}
 
 /* nav */
-.oh .logo{left:84px;top:30px;font-size:22px;font-weight:600;letter-spacing:-.035em;line-height:28px}
+.oh .logo{left:84px;top:24px;display:inline-flex;align-items:center;gap:10px;font-size:22px;font-weight:600;letter-spacing:-.035em;line-height:28px;white-space:nowrap}
+.oh .oh-logo-img{width:34px;height:34px;border-radius:50%;object-fit:cover;box-shadow:0 2px 8px rgba(0,0,0,.14);flex:none}
 .oh .logo sup{font-size:10px;font-weight:500;vertical-align:top;position:relative;top:-1px;margin-left:1px;line-height:inherit}
 .oh .menu{left:0;right:0;margin:0 auto;top:26px;width:fit-content;height:38px;border-radius:19px;background:#fbfaf7;box-shadow:inset 0 0 0 1px #ebe9e4,0 1px 2px rgba(0,0,0,.03);display:flex;align-items:center;gap:6px;padding:0 6px}
 .oh .menu a{height:30px;padding:0 16px;white-space:nowrap;border-radius:15px;display:grid;place-items:center;font-size:13.4px;font-weight:500;color:#1b1b1b;letter-spacing:-.01em;transition:background .25s}
@@ -193,6 +194,7 @@ export const CSS = `
 @media (max-width: 540px){
   .oh .oh-topbar{padding:12px 14px 4px;gap:10px}
   .oh .logo{font-size:19px}
+  .oh .oh-logo-img{width:28px;height:28px}
   .oh .app{padding:0 13px;height:36px;font-size:12.5px}
   .oh .notif-btn{width:36px;height:36px}
   .oh .menu a{padding:0 10px;font-size:12.5px;height:30px}
