@@ -181,9 +181,13 @@ const MembershipForm: React.FC<MembershipFormProps> = ({
     setOtpNotice(`Sending verification OTP to ${trimmed}...`);
     const mailRes = await sendOtpVerificationEmail(trimmed, code);
     if (mailRes.delivered) {
-      setOtpNotice(`Verification OTP sent to ${trimmed} inbox! (Backup code: ${code})`);
+      setOtpNotice(`Verification OTP sent to ${trimmed}. Please check your email inbox (or Spam folder).`);
     } else {
-      setOtpNotice(`Verification OTP for ${trimmed}: ${code}`);
+      setOtpNotice(null);
+      setOtpError(
+        mailRes.reason ||
+          'Unable to send verification email right now. Please check SMTP configuration and try again.'
+      );
     }
   };
 
