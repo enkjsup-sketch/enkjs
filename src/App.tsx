@@ -1,3 +1,5 @@
+'use client';
+
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import OrbitHero from './components/OrbitHero';
 import MembershipForm from './components/MembershipForm';
@@ -25,13 +27,7 @@ type ViewTab = 'home' | 'form' | 'members' | 'donations' | 'admin';
 
 export function App() {
   const [activeTab, setActiveTab] = useState<ViewTab>('home');
-  const [currentAdmin, setCurrentAdmin] = useState<AdminUser | null>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('enkjs_current_admin') || 'null');
-    } catch {
-      return null;
-    }
-  });
+  const [currentAdmin, setCurrentAdmin] = useState<AdminUser | null>(null);
   const [editingRecord, setEditingRecord] = useState<RegistrationData | null>(null);
   const [registrations, setRegistrations] = useState<RegistrationData[]>([]);
   const [donations, setDonations] = useState<MonthlyDonation[]>([]);
@@ -58,6 +54,12 @@ export function App() {
   };
 
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem('enkjs_current_admin');
+      if (saved) setCurrentAdmin(JSON.parse(saved));
+    } catch {
+      // ignore
+    }
     refreshData();
   }, []);
 
