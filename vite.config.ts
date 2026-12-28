@@ -131,19 +131,30 @@ export default defineConfig(({ mode }) => {
   const fileEnv = loadEnv(mode, process.cwd(), '');
   const env = { ...process.env, ...fileEnv };
 
-  const resolvedSupabaseUrl =
-    env.VITE_SUPABASE_URL ||
-    env.NEXT_PUBLIC_SUPABASE_URL ||
-    env.SUPABASE_URL ||
-    '';
+  const findEnvBySuffix = (suffixes: string[]) => {
+    for (const s of suffixes) {
+      if (env[s]) return env[s];
+    }
+    for (const [k, v] of Object.entries(env)) {
+      if (!v || /SERVICE_ROLE|JWT_SECRET|POSTGRES|DATABASE/i.test(k)) continue;
+      if (suffixes.some((s) => k.endsWith(`_${s}`))) return v;
+    }
+    return '';
+  };
 
-  const resolvedSupabaseAnonKey =
-    env.VITE_SUPABASE_ANON_KEY ||
-    env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    env.SUPABASE_ANON_KEY ||
-    env.SUPABASE_PUBLISHABLE_KEY ||
-    '';
+  const resolvedSupabaseUrl = findEnvBySuffix([
+    'VITE_SUPABASE_URL',
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'SUPABASE_URL',
+  ]);
+
+  const resolvedSupabaseAnonKey = findEnvBySuffix([
+    'VITE_SUPABASE_ANON_KEY',
+    'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+    'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
+    'SUPABASE_ANON_KEY',
+    'SUPABASE_PUBLISHABLE_KEY',
+  ]);
 
   return {
     plugins: [react(), tailwindcss(), youpiLocalProxy()],
