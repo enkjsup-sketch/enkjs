@@ -127,24 +127,47 @@ function youpiLocalProxy(): Plugin {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react(), tailwindcss(), youpiLocalProxy()],
-  server: {
-    host: true,
-    port: 5173,
-  },
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (id.includes('motion')) return 'vendor-motion';
-            if (id.includes('@supabase')) return 'vendor-supabase';
-            if (id.includes('lucide-react')) return 'vendor-icons';
-            if (id.includes('react-dom') || id.includes('react/')) return 'vendor-react';
-          }
+export default defineConfig(({ mode }) => {
+  const fileEnv = loadEnv(mode, process.cwd(), '');
+  const env = { ...process.env, ...fileEnv };
+
+  const resolvedSupabaseUrl =
+    env.VITE_SUPABASE_URL ||
+    env.NEXT_PUBLIC_SUPABASE_URL ||
+    env.SUPABASE_URL ||
+    '';
+
+  const resolvedSupabaseAnonKey =
+    env.VITE_SUPABASE_ANON_KEY ||
+    env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    env.SUPABASE_ANON_KEY ||
+    env.SUPABASE_PUBLISHABLE_KEY ||
+    '';
+
+  return {
+    plugins: [react(), tailwindcss(), youpiLocalProxy()],
+    define: {
+      __ENKJS_SUPABASE_URL__: JSON.stringify(resolvedSupabaseUrl),
+      __ENKJS_SUPABASE_ANON_KEY__: JSON.stringify(resolvedSupabaseAnonKey),
+    },
+    server: {
+      host: true,
+      port: 5173,
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules')) {
+              if (id.includes('motion')) return 'vendor-motion';
+              if (id.includes('@supabase')) return 'vendor-supabase';
+              if (id.includes('lucide-react')) return 'vendor-icons';
+              if (id.includes('react-dom') || id.includes('react/')) return 'vendor-react';
+            }
+          },
         },
       },
     },
-  },
+  };
 });
