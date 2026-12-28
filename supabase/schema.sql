@@ -71,6 +71,10 @@ create policy "Allow insert admins"
   on public.admins for insert
   with check (true);
 
+create policy "Allow delete admins"
+  on public.admins for delete
+  using (true);
+
 
 -- Monthly Donations taken from / paid by each member
 create table if not exists public.monthly_donations (

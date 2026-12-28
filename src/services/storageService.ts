@@ -290,6 +290,22 @@ export const addAdminUser = async (admin: AdminUser): Promise<boolean> => {
   return true;
 };
 
+export const removeAdminUser = async (email: string): Promise<boolean> => {
+  const target = email.trim().toLowerCase();
+  if (!target || target === 'enkjsup@gmail.com') {
+    return false;
+  }
+  const existing = getLocalAdmins();
+  const updated = existing.filter((a) => a.email.toLowerCase() !== target);
+  localStorage.setItem(ADMINS_KEY, JSON.stringify(updated));
+
+  if (supabase) {
+    const { error } = await supabase.from('admins').delete().eq('email', target);
+    if (error) console.error('Supabase removeAdmin error:', error);
+  }
+  return true;
+};
+
 
 // ---------------- Monthly Donations (Per-Member Tracking + Supabase Sync) ----------------
 export const getMonthlyDonations = (): MonthlyDonation[] => {

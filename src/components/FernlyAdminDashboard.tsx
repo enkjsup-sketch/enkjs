@@ -77,6 +77,7 @@ import {
   fetchRegistrationsFromCloud,
   markAllNotificationsRead,
   markNotificationRead,
+  removeAdminUser,
   saveMonthlyDonation,
   saveNotification,
   saveRegistration,
@@ -365,6 +366,10 @@ export default function FernlyAdminDashboard({
   onBackToPortal,
   onDataChange,
 }: FernlyAdminDashboardProps) {
+  const isSuperAdmin = Boolean(
+    currentAdmin &&
+      (currentAdmin.role === 'super_admin' || currentAdmin.email.toLowerCase() === 'enkjsup@gmail.com')
+  );
   const [loginEmail, setLoginEmail] = useState('enkjsup@gmail.com');
   const [loginPin, setLoginPin] = useState('');
   const [authError, setAuthError] = useState('');
@@ -598,6 +603,10 @@ export default function FernlyAdminDashboard({
   };
 
   const handleAssignPostName = async () => {
+    if (!isSuperAdmin) {
+      say('Only Super Admin can update member post details');
+      return;
+    }
     if (!selectedMember) return;
     const updated: RegistrationData = {
       ...selectedMember,
@@ -628,6 +637,10 @@ export default function FernlyAdminDashboard({
   };
 
   const handleDeleteMember = async (reg: RegistrationData) => {
+    if (!isSuperAdmin) {
+      say('Only Super Admin can delete members');
+      return;
+    }
     if (!window.confirm(`Delete ${reg.fullName} permanently?`)) return;
     const ok = await deleteRegistration(reg.timestamp);
     if (ok) {
@@ -640,6 +653,10 @@ export default function FernlyAdminDashboard({
 
   const handleAddAdmin = async (e: FormEvent) => {
     e.preventDefault();
+    if (!isSuperAdmin) {
+      say('Only Super Admin can add or remove admins');
+      return;
+    }
     if (!newAdminName.trim() || !newAdminEmail.trim() || newAdminPin.trim().length < 4) {
       say('Enter Name, Gmail and 4+ digit password');
       return;
@@ -660,6 +677,23 @@ export default function FernlyAdminDashboard({
       say('New Admin added');
     } else {
       say('Admin email already exists');
+    }
+  };
+
+  const handleRemoveAdmin = async (admin: AdminUser) => {
+    if (!isSuperAdmin) {
+      say('Only Super Admin can remove admins');
+      return;
+    }
+    if (admin.email.toLowerCase() === 'enkjsup@gmail.com' || admin.role === 'super_admin') {
+      say('Primary Super Admin cannot be removed');
+      return;
+    }
+    if (!window.confirm(`Remove admin ${admin.name} (${admin.email})?`)) return;
+    const ok = await removeAdminUser(admin.email);
+    if (ok) {
+      await loadAll();
+      say(`Removed admin ${admin.email}`);
     }
   };
 
@@ -1638,9 +1672,11 @@ export default function FernlyAdminDashboard({
                           </p>
                         </div>
                         <div className="flex flex-wrap gap-3">
-                          <Magnetic className="fy-primary" onClick={onNewMember}>
-                            <Plus className="h-4 w-4" /> Add Member
-                          </Magnetic>
+                          {isSuperAdmin && (
+                            <Magnetic className="fy-primary" onClick={onNewMember}>
+                              <Plus className="h-4 w-4" /> Add Member
+                            </Magnetic>
+                          )}
                           <Magnetic className="fy-ghost" onClick={() => openNewTask('todo')}>
                             <SquareCheckBig className="h-4 w-4" /> New Task
                           </Magnetic>
@@ -1806,9 +1842,11 @@ export default function FernlyAdminDashboard({
                         <motion.section variants={cardV} style={{ gridArea: 'tm' }} className="fy-glass rounded-[20px] bg-card p-5 shadow-[var(--fy-shadow)]">
                           <div className="flex items-center justify-between gap-2">
                             <h2 className="text-[18px] font-medium">Admin Team</h2>
-                            <button type="button" onClick={() => setShowAdminModal(true)} className="fy-chip inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium">
-                              <Plus className="h-3.5 w-3.5" /> Add Admin
-                            </button>
+                            {isSuperAdmin && (
+                              <button type="button" onClick={() => setShowAdminModal(true)} className="fy-chip inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium">
+                                <Plus className="h-3.5 w-3.5" /> Add Admin
+                              </button>
+                            )}
                           </div>
                           <ul className="mt-4 grid gap-3">
                             {filteredAdmins.map((a, i) => (
@@ -1821,6 +1859,16 @@ export default function FernlyAdminDashboard({
                                 <span className="rounded-md bg-[var(--fy-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--fy-text)]">
                                   {a.role === 'super_admin' ? 'Super Admin' : 'Admin'}
                                 </span>
+                                {isSuperAdmin && a.role !== 'super_admin' && a.email.toLowerCase() !== 'enkjsup@gmail.com' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveAdmin(a)}
+                                    className="grid h-7 w-7 place-items-center rounded-full bg-[var(--fy-rose-bg)] text-[var(--fy-rose)]"
+                                    title="Remove Admin"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
                               </li>
                             ))}
                           </ul>
@@ -2050,28 +2098,32 @@ export default function FernlyAdminDashboard({
                               <button
                                 type="button"
                                 onClick={() => {
-  setAdminPostDraft(m.postName || '');
-  setSelectedMember(m);
-}}
+                                  setAdminPostDraft(m.postName || '');
+                                  setSelectedMember(m);
+                                }}
                                 className="fy-ghost flex-1 rounded-full py-2 text-xs font-semibold"
                               >
                                 Full Details
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => onEdit(m)}
-                                className="fy-primary inline-flex items-center justify-center gap-1 rounded-full px-4 py-2 text-xs font-semibold"
-                              >
-                                <Edit className="h-3.5 w-3.5" /> Edit
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteMember(m)}
-                                className="inline-flex items-center justify-center rounded-full bg-[var(--fy-rose-bg)] px-3 py-2 text-xs font-semibold text-[var(--fy-rose)]"
-                                title="Delete Member"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
+                              {isSuperAdmin && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => onEdit(m)}
+                                    className="fy-primary inline-flex items-center justify-center gap-1 rounded-full px-4 py-2 text-xs font-semibold"
+                                  >
+                                    <Edit className="h-3.5 w-3.5" /> Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteMember(m)}
+                                    className="inline-flex items-center justify-center rounded-full bg-[var(--fy-rose-bg)] px-3 py-2 text-xs font-semibold text-[var(--fy-rose)]"
+                                    title="Delete Member"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </>
+                              )}
                             </div>
                           </article>
                         ))}
@@ -2780,11 +2832,17 @@ export default function FernlyAdminDashboard({
                       <div className="mb-5 flex items-center justify-between">
                         <div>
                           <h1 className="text-[24px] font-semibold">Multi-Admin Access</h1>
-                          <p className="text-sm text-muted-foreground">Admins authorized to view, edit, and delete member records.</p>
+                          <p className="text-sm text-muted-foreground">
+                            {isSuperAdmin
+                              ? 'Super Admin: add/remove admins and edit, update, or delete any member.'
+                              : 'Standard Admin: read-only access (only Super Admin can add/remove admins or edit members).'}
+                          </p>
                         </div>
-                        <Magnetic className="fy-primary" onClick={() => setShowAdminModal(true)}>
-                          <UserPlus className="h-4 w-4" /> Add Admin
-                        </Magnetic>
+                        {isSuperAdmin && (
+                          <Magnetic className="fy-primary" onClick={() => setShowAdminModal(true)}>
+                            <UserPlus className="h-4 w-4" /> Add Admin
+                          </Magnetic>
+                        )}
                       </div>
                       <div className="grid gap-3 md:grid-cols-2">
                         {filteredAdmins.map((a, i) => (
@@ -2794,7 +2852,19 @@ export default function FernlyAdminDashboard({
                               <p className="font-semibold">{a.name}</p>
                               <p className="truncate text-xs text-muted-foreground">{a.email}</p>
                             </div>
-                            <ShieldCheck className="h-5 w-5 text-[var(--fy-mark)]" />
+                            <span className="rounded-md bg-[var(--fy-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--fy-text)]">
+                              {a.role === 'super_admin' ? 'Super Admin' : 'Admin'}
+                            </span>
+                            {isSuperAdmin && a.role !== 'super_admin' && a.email.toLowerCase() !== 'enkjsup@gmail.com' && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveAdmin(a)}
+                                className="inline-flex items-center gap-1 rounded-full bg-[var(--fy-rose-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--fy-rose)]"
+                                title="Remove Admin"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" /> Remove
+                              </button>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -2939,26 +3009,28 @@ export default function FernlyAdminDashboard({
                   <span className="text-xs text-[var(--fy-faint)]">Added / Edited By</span>
                   <p className="font-semibold">{selectedMember.addedByAdmin || 'Self'}</p>
                 </div>
-                <div className="col-span-2 rounded-xl border border-border bg-card p-3">
-                  <label className="mb-1.5 block text-xs font-semibold text-[var(--fy-faint)]">
-                    Assign / Update Post Name (Admin Only)
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      className="h-10 flex-1 rounded-xl border border-border bg-muted px-3 text-sm outline-none"
-                      placeholder="e.g. District Adhyaksh, Block President, Secretary"
-                      value={adminPostDraft}
-                      onChange={(e) => setAdminPostDraft(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAssignPostName}
-                      className="fy-primary rounded-xl px-4 text-xs font-semibold"
-                    >
-                      Save Post
-                    </button>
+                {isSuperAdmin && (
+                  <div className="col-span-2 rounded-xl border border-border bg-card p-3">
+                    <label className="mb-1.5 block text-xs font-semibold text-[var(--fy-faint)]">
+                      Assign / Update Post Name (Super Admin Only)
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        className="h-10 flex-1 rounded-xl border border-border bg-muted px-3 text-sm outline-none"
+                        placeholder="e.g. District Adhyaksh, Block President, Secretary"
+                        value={adminPostDraft}
+                        onChange={(e) => setAdminPostDraft(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAssignPostName}
+                        className="fy-primary rounded-xl px-4 text-xs font-semibold"
+                      >
+                        Save Post
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               <div className="mt-4">
@@ -3044,24 +3116,28 @@ export default function FernlyAdminDashboard({
                 >
                   <Mail className="h-4 w-4" /> Email Invoice
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteMember(selectedMember)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--fy-rose-bg)] px-4 py-2 text-sm font-semibold text-[var(--fy-rose)]"
-                >
-                  <Trash2 className="h-4 w-4" /> Delete
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = selectedMember;
-                    setSelectedMember(null);
-                    onEdit(target);
-                  }}
-                  className="fy-primary inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-sm font-semibold"
-                >
-                  <Edit className="h-4 w-4" /> Edit Member
-                </button>
+                {isSuperAdmin && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteMember(selectedMember)}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--fy-rose-bg)] px-4 py-2 text-sm font-semibold text-[var(--fy-rose)]"
+                    >
+                      <Trash2 className="h-4 w-4" /> Delete
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = selectedMember;
+                        setSelectedMember(null);
+                        onEdit(target);
+                      }}
+                      className="fy-primary inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-sm font-semibold"
+                    >
+                      <Edit className="h-4 w-4" /> Edit Member
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>

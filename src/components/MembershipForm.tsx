@@ -267,28 +267,31 @@ const MembershipForm: React.FC<MembershipFormProps> = ({
     const ok = await saveRegistration(payload);
     if (ok) {
       const feeAmount = role === 'adhyaksh' ? 200 : 100;
-      const { invoice, mailResult } = await issueAndEmailInvoice({
-        category: 'membership_fee',
-        memberTimestamp: payload.timestamp,
-        clientName: payload.fullName,
-        clientEmail: payload.email,
-        clientPhone: payload.phoneNumber,
-        roleLabel: `${role === 'adhyaksh' ? 'Party Leader' : 'Party Member'}${payload.postName ? ` • ${payload.postName}` : ''}`,
-        description: `E.N.K.J.S. Membership Registration Fee (${role === 'adhyaksh' ? 'Party Leader' : 'Party Member'})`,
-        amount: feeAmount,
-        paymentStatus: payload.restorationFees === 'done' ? 'paid' : 'pending',
-        paymentMethod: directUtr.trim() ? `${paymentApp} (Direct UPI)` : payload.restorationFees === 'done' ? 'Direct / Paid' : 'Pending Payment',
-        paymentId: directUtr.trim() || pgSession?.paymentId,
-        issuedBy: currentAdmin ? currentAdmin.name : 'E.N.K.J.S Portal',
-      });
-      await notifyAdminNewRegistration(payload, invoice);
-      setSubmitting(false);
-      onInvoiceIssued?.(invoice);
-      alert(
-        initialData
-          ? `Member record updated! Invoice ${invoice.invoiceNumber} ${mailResult.delivered ? `emailed to ${payload.email}` : 'saved in Invoices drawer'}.`
-          : `Registration complete! Invoice ${invoice.invoiceNumber} ${mailResult.delivered ? `emailed to ${payload.email}` : 'saved in Invoices drawer'}.`
-      );
+      if (!initialData) {
+        const { invoice, mailResult } = await issueAndEmailInvoice({
+          category: 'membership_fee',
+          memberTimestamp: payload.timestamp,
+          clientName: payload.fullName,
+          clientEmail: payload.email,
+          clientPhone: payload.phoneNumber,
+          roleLabel: `${role === 'adhyaksh' ? 'Party Leader' : 'Party Member'}${payload.postName ? ` • ${payload.postName}` : ''}`,
+          description: `E.N.K.J.S. Membership Registration Fee (${role === 'adhyaksh' ? 'Party Leader' : 'Party Member'})`,
+          amount: feeAmount,
+          paymentStatus: payload.restorationFees === 'done' ? 'paid' : 'pending',
+          paymentMethod: directUtr.trim() ? `${paymentApp} (Direct UPI)` : payload.restorationFees === 'done' ? 'Direct / Paid' : 'Pending Payment',
+          paymentId: directUtr.trim() || pgSession?.paymentId,
+          issuedBy: currentAdmin ? currentAdmin.name : 'E.N.K.J.S Portal',
+        });
+        await notifyAdminNewRegistration(payload, invoice);
+        setSubmitting(false);
+        onInvoiceIssued?.(invoice);
+        alert(
+          `Registration complete! Invoice ${invoice.invoiceNumber} ${mailResult.delivered ? `emailed to ${payload.email}` : 'saved in Invoices drawer'}, and admin notification sent.`
+        );
+      } else {
+        setSubmitting(false);
+        alert('Member record updated successfully.');
+      }
       onSuccess();
     } else {
       setSubmitting(false);
