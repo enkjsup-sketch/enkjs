@@ -7,6 +7,45 @@ import type {
   RegistrationData,
 } from '../types';
 
+async function apiFetchTable(table: string): Promise<Record<string, any>[] | null> {
+  if (typeof window === 'undefined') return null;
+  try {
+    const res = await fetch(`/api/portal-data?table=${encodeURIComponent(table)}`, {
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { configured?: boolean; data?: Record<string, any>[] };
+    if (json?.configured && Array.isArray(json.data)) return json.data;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function apiMutate(body: {
+  action: 'upsert' | 'insert' | 'delete' | 'update';
+  table: 'registrations' | 'admins' | 'monthly_donations' | 'notifications' | 'invoices';
+  row?: Record<string, unknown>;
+  fallbackRow?: Record<string, unknown>;
+  onConflict?: string;
+  matchColumn?: string;
+  matchValue?: string | string[];
+}): Promise<boolean | null> {
+  if (typeof window === 'undefined') return null;
+  try {
+    const res = await fetch('/api/portal-data', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) return false;
+    const json = (await res.json()) as { ok?: boolean };
+    return Boolean(json?.ok);
+  } catch {
+    return null;
+  }
+}
+
 const STORAGE_KEY = 'enkjs_registrations';
 const ADMINS_KEY = 'enkjs_admins';
 const DONATIONS_KEY = 'enkjs_monthly_donations';
@@ -94,34 +133,37 @@ const fromSupabaseRow = (row: Record<string, any>): RegistrationData => ({
 
 export const fetchRegistrationsFromCloud = async (): Promise<RegistrationData[]> => {
   const local = getRegistrations();
-  const client = await ensureSupabase();
-  if (!client) return local;
+  let rows = await apiFetchTable('registrations');
 
-  try {
-    const { data, error } = await client
-      .from('registrations')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      console.error('Supabase fetch error:', error);
+  if (!rows) {
+    const client = await ensureSupabase();
+    if (!client) return local;
+    try {
+      const { data, error } = await client
+        .from('registrations')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) {
+        console.error('Supabase fetch error:', error);
+        return local;
+      }
+      rows = data || [];
+    } catch (err) {
+      console.error('Cloud fetch failed:', err);
       return local;
     }
-
-    const cloudItems = (data || []).map(fromSupabaseRow);
-    const mergedMap = new Map<string, RegistrationData>();
-    for (const item of local) {
-      if (item.syncedToCloud === false) mergedMap.set(item.timestamp, item);
-    }
-    for (const item of cloudItems) mergedMap.set(item.timestamp, item);
-
-    const merged = Array.from(mergedMap.values());
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
-    return merged;
-  } catch (err) {
-    console.error('Cloud fetch failed:', err);
-    return local;
   }
+
+  const cloudItems = rows.map(fromSupabaseRow);
+  const mergedMap = new Map<string, RegistrationData>();
+  for (const item of local) {
+    if (item.syncedToCloud === false) mergedMap.set(item.timestamp, item);
+  }
+  for (const item of cloudItems) mergedMap.set(item.timestamp, item);
+
+  const merged = Array.from(mergedMap.values());
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+  return merged;
 };
 
 export const saveRegistration = async (data: RegistrationData): Promise<boolean> => {
@@ -137,24 +179,37 @@ export const saveRegistration = async (data: RegistrationData): Promise<boolean>
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
 
-    const client = await ensureSupabase();
-    if (client) {
-      let { error } = await client
-        .from('registrations')
-        .upsert(toSupabaseRow(localRecord), { onConflict: 'timestamp' });
+    let synced = await apiMutate({
+      action: 'upsert',
+      table: 'registrations',
+      row: toSupabaseRow(localRecord),
+      fallbackRow: toSupabaseBaseRow(localRecord),
+      onConflict: 'timestamp',
+    });
 
-      if (error && /column|schema cache/i.test(error.message || '')) {
-        const retry = await client
+    if (synced === null) {
+      const client = await ensureSupabase();
+      if (client) {
+        let { error } = await client
           .from('registrations')
-          .upsert(toSupabaseBaseRow(localRecord), { onConflict: 'timestamp' });
-        error = retry.error;
-      }
+          .upsert(toSupabaseRow(localRecord), { onConflict: 'timestamp' });
 
-      if (error) {
-        console.error('Supabase upsert error:', error);
-        return true; // Saved locally; can be synced later
+        if (error && /column|schema cache/i.test(error.message || '')) {
+          const retry = await client
+            .from('registrations')
+            .upsert(toSupabaseBaseRow(localRecord), { onConflict: 'timestamp' });
+          error = retry.error;
+        }
+        if (error) {
+          console.error('Supabase upsert error:', error);
+          synced = false;
+        } else {
+          synced = true;
+        }
       }
+    }
 
+    if (synced) {
       localRecord.syncedToCloud = true;
       const updatedIndex = existing.findIndex((r) => r.timestamp === data.timestamp);
       if (updatedIndex >= 0) {
@@ -174,23 +229,42 @@ export const syncUnsyncedData = async (): Promise<{ total: number; success: numb
   const existing = getRegistrations();
   const unsynced = existing.filter((r) => !r.syncedToCloud);
 
-  const client = await ensureSupabase();
-  if (!client) {
-    return { total: unsynced.length, success: 0, configured: false };
+  if (unsynced.length === 0) {
+    const client = await ensureSupabase();
+    return { total: 0, success: 0, configured: Boolean(client) || typeof window !== 'undefined' };
   }
 
   let successCount = 0;
+  let configured = false;
   for (const data of unsynced) {
     try {
-      const { error } = await client
-        .from('registrations')
-        .upsert(toSupabaseRow(data), { onConflict: 'timestamp' });
-
-      if (!error) {
+      const apiRes = await apiMutate({
+        action: 'upsert',
+        table: 'registrations',
+        row: toSupabaseRow(data),
+        fallbackRow: toSupabaseBaseRow(data),
+        onConflict: 'timestamp',
+      });
+      if (apiRes === true) {
+        configured = true;
         data.syncedToCloud = true;
         successCount++;
-      } else {
-        console.error('Supabase sync error for', data.fullName, error);
+        continue;
+      }
+      if (apiRes === null) {
+        const client = await ensureSupabase();
+        if (client) {
+          configured = true;
+          const { error } = await client
+            .from('registrations')
+            .upsert(toSupabaseRow(data), { onConflict: 'timestamp' });
+          if (!error) {
+            data.syncedToCloud = true;
+            successCount++;
+          } else {
+            console.error('Supabase sync error for', data.fullName, error);
+          }
+        }
       }
     } catch (e) {
       console.error('Sync failed for', data.fullName, e);
@@ -201,7 +275,7 @@ export const syncUnsyncedData = async (): Promise<{ total: number; success: numb
     localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
   }
 
-  return { total: unsynced.length, success: successCount, configured: true };
+  return { total: unsynced.length, success: successCount, configured };
 };
 
 export const deleteRegistration = async (timestamp: string): Promise<boolean> => {
@@ -210,10 +284,18 @@ export const deleteRegistration = async (timestamp: string): Promise<boolean> =>
     const updated = existing.filter((r) => r.timestamp !== timestamp);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
 
-    const client = await ensureSupabase();
-    if (client) {
-      const { error } = await client.from('registrations').delete().eq('timestamp', timestamp);
-      if (error) console.error('Supabase delete error:', error);
+    const apiRes = await apiMutate({
+      action: 'delete',
+      table: 'registrations',
+      matchColumn: 'timestamp',
+      matchValue: timestamp,
+    });
+    if (apiRes === null) {
+      const client = await ensureSupabase();
+      if (client) {
+        const { error } = await client.from('registrations').delete().eq('timestamp', timestamp);
+        if (error) console.error('Supabase delete error:', error);
+      }
     }
 
     return existing.length !== updated.length;
@@ -244,13 +326,22 @@ export const getLocalAdmins = (): AdminUser[] => {
 
 export const fetchAdmins = async (): Promise<AdminUser[]> => {
   const local = getLocalAdmins();
-  const client = await ensureSupabase();
-  if (!client) return local;
+  let rows = await apiFetchTable('admins');
+
+  if (!rows) {
+    const client = await ensureSupabase();
+    if (!client) return local;
+    try {
+      const { data, error } = await client.from('admins').select('*').eq('is_active', true);
+      if (error || !data) return local;
+      rows = data;
+    } catch {
+      return local;
+    }
+  }
 
   try {
-    const { data, error } = await client.from('admins').select('*').eq('is_active', true);
-    if (error || !data) return local;
-    const mapped: AdminUser[] = data.map((a: Record<string, any>) => ({
+    const mapped: AdminUser[] = rows.map((a: Record<string, any>) => ({
       email: a.email,
       name: a.name,
       pin: a.pin,
@@ -284,16 +375,20 @@ export const addAdminUser = async (admin: AdminUser): Promise<boolean> => {
   const updated = [...existing, admin];
   localStorage.setItem(ADMINS_KEY, JSON.stringify(updated));
 
-  const client = await ensureSupabase();
-  if (client) {
-    const { error } = await client.from('admins').insert({
-      email: admin.email.toLowerCase(),
-      name: admin.name,
-      pin: admin.pin,
-      role: admin.role,
-      is_active: true,
-    });
-    if (error) console.error('Supabase addAdmin error:', error);
+  const adminRow = {
+    email: admin.email.toLowerCase(),
+    name: admin.name,
+    pin: admin.pin,
+    role: admin.role,
+    is_active: true,
+  };
+  const apiRes = await apiMutate({ action: 'insert', table: 'admins', row: adminRow });
+  if (apiRes === null) {
+    const client = await ensureSupabase();
+    if (client) {
+      const { error } = await client.from('admins').insert(adminRow);
+      if (error) console.error('Supabase addAdmin error:', error);
+    }
   }
   return true;
 };
@@ -307,10 +402,18 @@ export const removeAdminUser = async (email: string): Promise<boolean> => {
   const updated = existing.filter((a) => a.email.toLowerCase() !== target);
   localStorage.setItem(ADMINS_KEY, JSON.stringify(updated));
 
-  const client = await ensureSupabase();
-  if (client) {
-    const { error } = await client.from('admins').delete().eq('email', target);
-    if (error) console.error('Supabase removeAdmin error:', error);
+  const apiRes = await apiMutate({
+    action: 'delete',
+    table: 'admins',
+    matchColumn: 'email',
+    matchValue: target,
+  });
+  if (apiRes === null) {
+    const client = await ensureSupabase();
+    if (client) {
+      const { error } = await client.from('admins').delete().eq('email', target);
+      if (error) console.error('Supabase removeAdmin error:', error);
+    }
   }
   return true;
 };
@@ -383,18 +486,25 @@ const fromDonationRow = (row: Record<string, any>): MonthlyDonation => ({
 
 export const fetchMonthlyDonationsFromCloud = async (): Promise<MonthlyDonation[]> => {
   const local = getMonthlyDonations();
-  const client = await ensureSupabase();
-  if (!client) return local;
+  let rows = await apiFetchTable('monthly_donations');
+
+  if (!rows) {
+    const client = await ensureSupabase();
+    if (!client) return local;
+    try {
+      const { data, error } = await client
+        .from('monthly_donations')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error || !data) return local;
+      rows = data;
+    } catch {
+      return local;
+    }
+  }
 
   try {
-    const { data, error } = await client
-      .from('monthly_donations')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (error || !data) return local;
-
-    const cloudItems = data.map(fromDonationRow);
+    const cloudItems = rows.map(fromDonationRow);
     const map = new Map<string, MonthlyDonation>();
     for (const d of local) map.set(d.id, d);
     for (const d of cloudItems) map.set(d.id, d);
@@ -418,24 +528,37 @@ export const saveMonthlyDonation = async (donation: MonthlyDonation): Promise<bo
     else existing.unshift(record);
     localStorage.setItem(DONATIONS_KEY, JSON.stringify(existing));
 
-    const client = await ensureSupabase();
-    if (client) {
-      let { error } = await client
-        .from('monthly_donations')
-        .upsert(toDonationRow(record), { onConflict: 'id' });
-      if (error && /column|schema cache/i.test(error.message || '')) {
-        const retry = await client
+    let synced = await apiMutate({
+      action: 'upsert',
+      table: 'monthly_donations',
+      row: toDonationRow(record),
+      fallbackRow: toDonationBaseRow(record),
+      onConflict: 'id',
+    });
+    if (synced === null) {
+      const client = await ensureSupabase();
+      if (client) {
+        let { error } = await client
           .from('monthly_donations')
-          .upsert(toDonationBaseRow(record), { onConflict: 'id' });
-        error = retry.error;
+          .upsert(toDonationRow(record), { onConflict: 'id' });
+        if (error && /column|schema cache/i.test(error.message || '')) {
+          const retry = await client
+            .from('monthly_donations')
+            .upsert(toDonationBaseRow(record), { onConflict: 'id' });
+          error = retry.error;
+        }
+        if (error) {
+          console.error('Supabase donation upsert error:', error);
+          synced = false;
+        } else {
+          synced = true;
+        }
       }
-      if (!error) {
-        record.syncedToCloud = true;
-        const next = getMonthlyDonations().map((d) => (d.id === record.id ? record : d));
-        localStorage.setItem(DONATIONS_KEY, JSON.stringify(next));
-      } else {
-        console.error('Supabase donation upsert error:', error);
-      }
+    }
+    if (synced) {
+      record.syncedToCloud = true;
+      const next = getMonthlyDonations().map((d) => (d.id === record.id ? record : d));
+      localStorage.setItem(DONATIONS_KEY, JSON.stringify(next));
     }
     return true;
   } catch (err) {
@@ -448,9 +571,17 @@ export const deleteMonthlyDonation = async (id: string): Promise<boolean> => {
   try {
     const updated = getMonthlyDonations().filter((d) => d.id !== id);
     localStorage.setItem(DONATIONS_KEY, JSON.stringify(updated));
-    const client = await ensureSupabase();
-    if (client) {
-      await client.from('monthly_donations').delete().eq('id', id);
+    const apiRes = await apiMutate({
+      action: 'delete',
+      table: 'monthly_donations',
+      matchColumn: 'id',
+      matchValue: id,
+    });
+    if (apiRes === null) {
+      const client = await ensureSupabase();
+      if (client) {
+        await client.from('monthly_donations').delete().eq('id', id);
+      }
     }
     return true;
   } catch {
@@ -494,17 +625,25 @@ const fromNotificationRow = (row: Record<string, any>): PortalNotification => ({
 
 export const fetchNotificationsFromCloud = async (): Promise<PortalNotification[]> => {
   const local = getNotifications();
-  const client = await ensureSupabase();
-  if (!client) return local;
+  let rows = await apiFetchTable('notifications');
+
+  if (!rows) {
+    const client = await ensureSupabase();
+    if (!client) return local;
+    try {
+      const { data, error } = await client
+        .from('notifications')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error || !data) return local;
+      rows = data;
+    } catch {
+      return local;
+    }
+  }
 
   try {
-    const { data, error } = await client
-      .from('notifications')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (error || !data) return local;
-    const cloudItems = data.map(fromNotificationRow);
+    const cloudItems = rows.map(fromNotificationRow);
     const map = new Map<string, PortalNotification>();
     for (const n of local) map.set(n.id, n);
     for (const n of cloudItems) map.set(n.id, n);
@@ -526,18 +665,27 @@ export const saveNotification = async (notification: PortalNotification): Promis
     const updated = [record, ...existing.filter((n) => n.id !== record.id)].slice(0, 120);
     localStorage.setItem(NOTIFICATIONS_KEY, JSON.stringify(updated));
 
-    const client = await ensureSupabase();
-    if (client) {
-      const { error } = await client
-        .from('notifications')
-        .upsert(toNotificationRow(record), { onConflict: 'id' });
-      if (!error) {
-        record.syncedToCloud = true;
-        localStorage.setItem(
-          NOTIFICATIONS_KEY,
-          JSON.stringify(getNotifications().map((n) => (n.id === record.id ? record : n)))
-        );
+    let synced = await apiMutate({
+      action: 'upsert',
+      table: 'notifications',
+      row: toNotificationRow(record),
+      onConflict: 'id',
+    });
+    if (synced === null) {
+      const client = await ensureSupabase();
+      if (client) {
+        const { error } = await client
+          .from('notifications')
+          .upsert(toNotificationRow(record), { onConflict: 'id' });
+        synced = !error;
       }
+    }
+    if (synced) {
+      record.syncedToCloud = true;
+      localStorage.setItem(
+        NOTIFICATIONS_KEY,
+        JSON.stringify(getNotifications().map((n) => (n.id === record.id ? record : n)))
+      );
     }
     return true;
   } catch (err) {
@@ -626,17 +774,25 @@ const fromInvoiceRow = (row: Record<string, any>): InvoiceRecord => ({
 
 export const fetchInvoicesFromCloud = async (): Promise<InvoiceRecord[]> => {
   const local = getInvoices();
-  const client = await ensureSupabase();
-  if (!client) return local;
+  let rows = await apiFetchTable('invoices');
+
+  if (!rows) {
+    const client = await ensureSupabase();
+    if (!client) return local;
+    try {
+      const { data, error } = await client
+        .from('invoices')
+        .select('*')
+        .order('issued_at', { ascending: false });
+      if (error || !data) return local;
+      rows = data;
+    } catch {
+      return local;
+    }
+  }
 
   try {
-    const { data, error } = await client
-      .from('invoices')
-      .select('*')
-      .order('issued_at', { ascending: false });
-
-    if (error || !data) return local;
-    const cloudItems = data.map(fromInvoiceRow);
+    const cloudItems = rows.map(fromInvoiceRow);
     const map = new Map<string, InvoiceRecord>();
     for (const inv of local) map.set(inv.id, inv);
     for (const inv of cloudItems) map.set(inv.id, inv);
@@ -660,20 +816,28 @@ export const saveInvoice = async (invoice: InvoiceRecord): Promise<boolean> => {
     else existing.unshift(record);
     localStorage.setItem(INVOICES_KEY, JSON.stringify(existing));
 
-    const client = await ensureSupabase();
-    if (client) {
-      const { error } = await client
-        .from('invoices')
-        .upsert(toInvoiceRow(record), { onConflict: 'id' });
-      if (!error) {
-        record.syncedToCloud = true;
-        localStorage.setItem(
-          INVOICES_KEY,
-          JSON.stringify(getInvoices().map((i) => (i.id === record.id ? record : i)))
-        );
-      } else {
-        console.error('Supabase invoice upsert error:', error);
+    let synced = await apiMutate({
+      action: 'upsert',
+      table: 'invoices',
+      row: toInvoiceRow(record),
+      onConflict: 'id',
+    });
+    if (synced === null) {
+      const client = await ensureSupabase();
+      if (client) {
+        const { error } = await client
+          .from('invoices')
+          .upsert(toInvoiceRow(record), { onConflict: 'id' });
+        if (error) console.error('Supabase invoice upsert error:', error);
+        synced = !error;
       }
+    }
+    if (synced) {
+      record.syncedToCloud = true;
+      localStorage.setItem(
+        INVOICES_KEY,
+        JSON.stringify(getInvoices().map((i) => (i.id === record.id ? record : i)))
+      );
     }
     return true;
   } catch (err) {
