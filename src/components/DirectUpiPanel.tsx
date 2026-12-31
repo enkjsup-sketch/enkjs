@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Check, Copy, Download, ExternalLink, Smartphone, Trash2, Upload } from 'lucide-react';
 import { buildUpiDeepLink, DEFAULT_ENKJS_UPI_ID } from '../services/paymentService';
+import { compressImageFileToWebp } from '../utils/imageCompress';
 
 export const UPI_APPS = [
   { id: 'PhonePe', label: 'PhonePe', accent: '#5f259f' },
@@ -26,30 +27,7 @@ interface DirectUpiPanelProps {
 }
 
 const compressImageFile = (file: File): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const maxDim = 960;
-        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(img.width * scale));
-        canvas.height = Math.max(1, Math.round(img.height * scale));
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(String(reader.result || ''));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.78));
-      };
-      img.onerror = () => resolve(String(reader.result || ''));
-      img.src = String(reader.result || '');
-    };
-    reader.onerror = () => reject(new Error('Failed to read screenshot'));
-    reader.readAsDataURL(file);
-  });
+  compressImageFileToWebp(file, 800, 0.68);
 
 const DirectUpiPanel: React.FC<DirectUpiPanelProps> = ({
   amount,

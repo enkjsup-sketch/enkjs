@@ -22,6 +22,7 @@ import {
 } from '../services/mailService';
 import type { YoupiCreatePaymentResponse } from '../services/paymentService';
 import DirectUpiPanel from './DirectUpiPanel';
+import { canvasToOptimizedDataUrl, compressImageFileToWebp } from '../utils/imageCompress';
 
 interface MembershipFormProps {
   initialData?: RegistrationData | null;
@@ -128,38 +129,9 @@ const MembershipForm: React.FC<MembershipFormProps> = ({
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.type.startsWith('image/')) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const rawUrl = reader.result as string;
-        const img = new Image();
-        img.onload = () => {
-          const maxDim = 960;
-          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-          const w = Math.max(1, Math.round(img.width * scale));
-          const h = Math.max(1, Math.round(img.height * scale));
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.drawImage(img, 0, 0, w, h);
-            setter(canvas.toDataURL('image/jpeg', 0.72));
-          } else {
-            setter(rawUrl);
-          }
-        };
-        img.onerror = () => setter(rawUrl);
-        img.src = rawUrl;
-      };
-      reader.readAsDataURL(file);
-      return;
-    }
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setter(reader.result as string);
-    };
-    reader.readAsDataURL(file);
+    compressImageFileToWebp(file, 800, 0.68)
+      .then((dataUrl) => setter(dataUrl))
+      .catch(() => {});
   };
 
   const startCamera = async () => {
@@ -181,14 +153,14 @@ const MembershipForm: React.FC<MembershipFormProps> = ({
     if (!videoRef.current) return;
     const vw = videoRef.current.videoWidth || 400;
     const vh = videoRef.current.videoHeight || 400;
-    const scale = Math.min(1, 720 / Math.max(vw, vh));
+    const scale = Math.min(1, 640 / Math.max(vw, vh));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(vw * scale));
     canvas.height = Math.max(1, Math.round(vh * scale));
     const ctx = canvas.getContext('2d');
     if (ctx) {
       ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
-      setPhoto(canvas.toDataURL('image/jpeg', 0.72));
+      setPhoto(canvasToOptimizedDataUrl(canvas, 0.68));
     }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
