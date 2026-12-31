@@ -74,6 +74,7 @@ import {
   fetchInvoicesFromCloud,
   fetchMonthlyDonationsFromCloud,
   fetchNotificationsFromCloud,
+  fetchRegistrationDetails,
   fetchRegistrationsFromCloud,
   markAllNotificationsRead,
   markNotificationRead,
@@ -600,6 +601,16 @@ export default function FernlyAdminDashboard({
     } else {
       setAuthError('Invalid 2FA security code. Please check the 6-digit code sent to your email.');
     }
+  };
+
+  const openMemberDetails = (m: RegistrationData) => {
+    setAdminPostDraft(m.postName || '');
+    setSelectedMember(m);
+    fetchRegistrationDetails(m.timestamp).then((full) => {
+      if (full) {
+        setSelectedMember((cur) => (cur && cur.timestamp === full.timestamp ? full : cur));
+      }
+    });
   };
 
   const handleAssignPostName = async () => {
@@ -1785,10 +1796,7 @@ export default function FernlyAdminDashboard({
                               {filteredMembers.slice(0, 6).map((m, idx) => (
                                 <li
                                   key={m.timestamp}
-                                  onClick={() => {
-  setAdminPostDraft(m.postName || '');
-  setSelectedMember(m);
-}}
+                                  onClick={() => openMemberDetails(m)}
                                   className="flex cursor-pointer items-center gap-3 rounded-xl p-1.5 hover:bg-[var(--fy-soft)]"
                                 >
                                   <Avatar name={m.fullName} tint={TINTS[idx % TINTS.length]} photo={m.photo} size={36} />
@@ -2097,10 +2105,7 @@ export default function FernlyAdminDashboard({
                             <div className="mt-4 flex gap-2">
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setAdminPostDraft(m.postName || '');
-                                  setSelectedMember(m);
-                                }}
+                                onClick={() => openMemberDetails(m)}
                                 className="fy-ghost flex-1 rounded-full py-2 text-xs font-semibold"
                               >
                                 Full Details

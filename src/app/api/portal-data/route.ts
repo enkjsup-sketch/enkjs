@@ -45,14 +45,33 @@ export async function GET(req: NextRequest) {
   }
 
   const table = req.nextUrl.searchParams.get('table');
+  const timestamp = req.nextUrl.searchParams.get('timestamp');
   try {
     if (table === 'registrations') {
+      if (timestamp) {
+        const { data, error } = await supabase
+          .from('registrations')
+          .select('*')
+          .eq('timestamp', timestamp)
+          .maybeSingle();
+        if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+        return NextResponse.json({ configured: true, data: data ? [data] : [] });
+      }
       const { data, error } = await supabase
         .from('registrations')
-        .select('*')
+        .select(
+          'id,timestamp,full_name,phone_number,email,is_email_verified,role,post_name,address,age,roll_number,restoration_fees,payment_app,payment_utr,added_by_admin,created_at,updated_at,photo'
+        )
         .order('created_at', { ascending: false });
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-      return NextResponse.json({ configured: true, data: data || [] });
+      const lightRows = (data || []).map((row) => ({
+        ...row,
+        photo:
+          typeof row.photo === 'string' && row.photo.length > 220000
+            ? `/api/portal-photo?timestamp=${encodeURIComponent(row.timestamp)}`
+            : row.photo,
+      }));
+      return NextResponse.json({ configured: true, data: lightRows });
     }
     if (table === 'admins') {
       const { data, error } = await supabase.from('admins').select('*').eq('is_active', true);

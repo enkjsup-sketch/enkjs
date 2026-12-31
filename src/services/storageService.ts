@@ -131,6 +131,29 @@ const fromSupabaseRow = (row: Record<string, any>): RegistrationData => ({
   syncedToCloud: true,
 });
 
+const safeSetRegistrationsLocal = (items: RegistrationData[]) => {
+  try {
+    const compact = items.map((item) =>
+      item.syncedToCloud
+        ? {
+            ...item,
+            adhaarCard: undefined,
+            shapathPatra: undefined,
+            signature: undefined,
+            paymentScreenshot: undefined,
+            photo:
+              item.photo && item.photo.length > 220000
+                ? `/api/portal-photo?timestamp=${encodeURIComponent(item.timestamp)}`
+                : item.photo,
+          }
+        : item
+    );
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
+  } catch {
+    // Ignore QuotaExceededError on mobile browsers; cloud remains source of truth
+  }
+};
+
 export const fetchRegistrationsFromCloud = async (): Promise<RegistrationData[]> => {
   const local = getRegistrations();
   let rows = await apiFetchTable('registrations');
@@ -141,7 +164,9 @@ export const fetchRegistrationsFromCloud = async (): Promise<RegistrationData[]>
     try {
       const { data, error } = await client
         .from('registrations')
-        .select('*')
+        .select(
+          'id,timestamp,full_name,phone_number,email,is_email_verified,role,post_name,address,age,roll_number,restoration_fees,payment_app,payment_utr,added_by_admin,created_at,updated_at,photo'
+        )
         .order('created_at', { ascending: false });
       if (error) {
         console.error('Supabase fetch error:', error);
@@ -162,8 +187,33 @@ export const fetchRegistrationsFromCloud = async (): Promise<RegistrationData[]>
   for (const item of cloudItems) mergedMap.set(item.timestamp, item);
 
   const merged = Array.from(mergedMap.values());
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+  safeSetRegistrationsLocal(merged);
   return merged;
+};
+
+export const fetchRegistrationDetails = async (timestamp: string): Promise<RegistrationData | null> => {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch(
+        `/api/portal-data?table=registrations&timestamp=${encodeURIComponent(timestamp)}`,
+        { cache: 'no-store' }
+      );
+      if (res.ok) {
+        const json = (await res.json()) as { data?: Record<string, any>[] };
+        if (json?.data?.[0]) return fromSupabaseRow(json.data[0]);
+      }
+    } catch {
+      // fallback to client
+    }
+  }
+  const client = await ensureSupabase();
+  if (!client) return null;
+  const { data } = await client
+    .from('registrations')
+    .select('*')
+    .eq('timestamp', timestamp)
+    .maybeSingle();
+  return data ? fromSupabaseRow(data) : null;
 };
 
 export const saveRegistration = async (data: RegistrationData): Promise<boolean> => {

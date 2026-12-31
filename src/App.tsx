@@ -14,6 +14,7 @@ import {
   fetchInvoicesFromCloud,
   fetchMonthlyDonationsFromCloud,
   fetchNotificationsFromCloud,
+  fetchRegistrationDetails,
   fetchRegistrationsFromCloud,
   syncUnsyncedData,
 } from './services/storageService';
@@ -112,8 +113,9 @@ export function App() {
     localStorage.removeItem('enkjs_current_admin');
   };
 
-  const handleEditRecord = (record: RegistrationData) => {
-    setEditingRecord(record);
+  const handleEditRecord = async (record: RegistrationData) => {
+    const full = (await fetchRegistrationDetails(record.timestamp)) || record;
+    setEditingRecord(full);
     setActiveTab('form');
     setTimeout(() => formSectionRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
   };
