@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { ensureSupabase, isSupabaseConfigured } from '../lib/supabase';
 import type {
   AdminUser,
   InvoiceRecord,
@@ -94,10 +94,11 @@ const fromSupabaseRow = (row: Record<string, any>): RegistrationData => ({
 
 export const fetchRegistrationsFromCloud = async (): Promise<RegistrationData[]> => {
   const local = getRegistrations();
-  if (!supabase) return local;
+  const client = await ensureSupabase();
+  if (!client) return local;
 
   try {
-    const { data, error } = await supabase
+    const { data, error } = await client
       .from('registrations')
       .select('*')
       .order('created_at', { ascending: false });
@@ -136,13 +137,14 @@ export const saveRegistration = async (data: RegistrationData): Promise<boolean>
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
 
-    if (supabase) {
-      let { error } = await supabase
+    const client = await ensureSupabase();
+    if (client) {
+      let { error } = await client
         .from('registrations')
         .upsert(toSupabaseRow(localRecord), { onConflict: 'timestamp' });
 
       if (error && /column|schema cache/i.test(error.message || '')) {
-        const retry = await supabase
+        const retry = await client
           .from('registrations')
           .upsert(toSupabaseBaseRow(localRecord), { onConflict: 'timestamp' });
         error = retry.error;
@@ -172,14 +174,15 @@ export const syncUnsyncedData = async (): Promise<{ total: number; success: numb
   const existing = getRegistrations();
   const unsynced = existing.filter((r) => !r.syncedToCloud);
 
-  if (!supabase) {
+  const client = await ensureSupabase();
+  if (!client) {
     return { total: unsynced.length, success: 0, configured: false };
   }
 
   let successCount = 0;
   for (const data of unsynced) {
     try {
-      const { error } = await supabase
+      const { error } = await client
         .from('registrations')
         .upsert(toSupabaseRow(data), { onConflict: 'timestamp' });
 
@@ -207,8 +210,9 @@ export const deleteRegistration = async (timestamp: string): Promise<boolean> =>
     const updated = existing.filter((r) => r.timestamp !== timestamp);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
 
-    if (supabase) {
-      const { error } = await supabase.from('registrations').delete().eq('timestamp', timestamp);
+    const client = await ensureSupabase();
+    if (client) {
+      const { error } = await client.from('registrations').delete().eq('timestamp', timestamp);
       if (error) console.error('Supabase delete error:', error);
     }
 
@@ -240,10 +244,11 @@ export const getLocalAdmins = (): AdminUser[] => {
 
 export const fetchAdmins = async (): Promise<AdminUser[]> => {
   const local = getLocalAdmins();
-  if (!supabase) return local;
+  const client = await ensureSupabase();
+  if (!client) return local;
 
   try {
-    const { data, error } = await supabase.from('admins').select('*').eq('is_active', true);
+    const { data, error } = await client.from('admins').select('*').eq('is_active', true);
     if (error || !data) return local;
     const mapped: AdminUser[] = data.map((a: Record<string, any>) => ({
       email: a.email,
@@ -279,8 +284,9 @@ export const addAdminUser = async (admin: AdminUser): Promise<boolean> => {
   const updated = [...existing, admin];
   localStorage.setItem(ADMINS_KEY, JSON.stringify(updated));
 
-  if (supabase) {
-    const { error } = await supabase.from('admins').insert({
+  const client = await ensureSupabase();
+  if (client) {
+    const { error } = await client.from('admins').insert({
       email: admin.email.toLowerCase(),
       name: admin.name,
       pin: admin.pin,
@@ -301,8 +307,9 @@ export const removeAdminUser = async (email: string): Promise<boolean> => {
   const updated = existing.filter((a) => a.email.toLowerCase() !== target);
   localStorage.setItem(ADMINS_KEY, JSON.stringify(updated));
 
-  if (supabase) {
-    const { error } = await supabase.from('admins').delete().eq('email', target);
+  const client = await ensureSupabase();
+  if (client) {
+    const { error } = await client.from('admins').delete().eq('email', target);
     if (error) console.error('Supabase removeAdmin error:', error);
   }
   return true;
@@ -376,10 +383,11 @@ const fromDonationRow = (row: Record<string, any>): MonthlyDonation => ({
 
 export const fetchMonthlyDonationsFromCloud = async (): Promise<MonthlyDonation[]> => {
   const local = getMonthlyDonations();
-  if (!supabase) return local;
+  const client = await ensureSupabase();
+  if (!client) return local;
 
   try {
-    const { data, error } = await supabase
+    const { data, error } = await client
       .from('monthly_donations')
       .select('*')
       .order('created_at', { ascending: false });
@@ -410,12 +418,13 @@ export const saveMonthlyDonation = async (donation: MonthlyDonation): Promise<bo
     else existing.unshift(record);
     localStorage.setItem(DONATIONS_KEY, JSON.stringify(existing));
 
-    if (supabase) {
-      let { error } = await supabase
+    const client = await ensureSupabase();
+    if (client) {
+      let { error } = await client
         .from('monthly_donations')
         .upsert(toDonationRow(record), { onConflict: 'id' });
       if (error && /column|schema cache/i.test(error.message || '')) {
-        const retry = await supabase
+        const retry = await client
           .from('monthly_donations')
           .upsert(toDonationBaseRow(record), { onConflict: 'id' });
         error = retry.error;
@@ -439,8 +448,9 @@ export const deleteMonthlyDonation = async (id: string): Promise<boolean> => {
   try {
     const updated = getMonthlyDonations().filter((d) => d.id !== id);
     localStorage.setItem(DONATIONS_KEY, JSON.stringify(updated));
-    if (supabase) {
-      await supabase.from('monthly_donations').delete().eq('id', id);
+    const client = await ensureSupabase();
+    if (client) {
+      await client.from('monthly_donations').delete().eq('id', id);
     }
     return true;
   } catch {
@@ -484,10 +494,11 @@ const fromNotificationRow = (row: Record<string, any>): PortalNotification => ({
 
 export const fetchNotificationsFromCloud = async (): Promise<PortalNotification[]> => {
   const local = getNotifications();
-  if (!supabase) return local;
+  const client = await ensureSupabase();
+  if (!client) return local;
 
   try {
-    const { data, error } = await supabase
+    const { data, error } = await client
       .from('notifications')
       .select('*')
       .order('created_at', { ascending: false });
@@ -515,8 +526,9 @@ export const saveNotification = async (notification: PortalNotification): Promis
     const updated = [record, ...existing.filter((n) => n.id !== record.id)].slice(0, 120);
     localStorage.setItem(NOTIFICATIONS_KEY, JSON.stringify(updated));
 
-    if (supabase) {
-      const { error } = await supabase
+    const client = await ensureSupabase();
+    if (client) {
+      const { error } = await client
         .from('notifications')
         .upsert(toNotificationRow(record), { onConflict: 'id' });
       if (!error) {
@@ -537,8 +549,9 @@ export const saveNotification = async (notification: PortalNotification): Promis
 export const markNotificationRead = async (id: string): Promise<void> => {
   const updated = getNotifications().map((n) => (n.id === id ? { ...n, isRead: true } : n));
   localStorage.setItem(NOTIFICATIONS_KEY, JSON.stringify(updated));
-  if (supabase) {
-    await supabase.from('notifications').update({ is_read: true }).eq('id', id);
+  const client = await ensureSupabase();
+  if (client) {
+    await client.from('notifications').update({ is_read: true }).eq('id', id);
   }
 };
 
@@ -548,10 +561,11 @@ export const markAllNotificationsRead = async (audienceFilter?: 'all' | 'admin' 
     !audienceFilter || n.audience === audienceFilter || n.audience === 'all' ? { ...n, isRead: true } : n
   );
   localStorage.setItem(NOTIFICATIONS_KEY, JSON.stringify(updated));
-  if (supabase) {
+  const client = await ensureSupabase();
+  if (client) {
     const ids = updated.filter((n) => n.isRead).map((n) => n.id);
     if (ids.length > 0) {
-      await supabase.from('notifications').update({ is_read: true }).in('id', ids.slice(0, 50));
+      await client.from('notifications').update({ is_read: true }).in('id', ids.slice(0, 50));
     }
   }
 };
@@ -612,10 +626,11 @@ const fromInvoiceRow = (row: Record<string, any>): InvoiceRecord => ({
 
 export const fetchInvoicesFromCloud = async (): Promise<InvoiceRecord[]> => {
   const local = getInvoices();
-  if (!supabase) return local;
+  const client = await ensureSupabase();
+  if (!client) return local;
 
   try {
-    const { data, error } = await supabase
+    const { data, error } = await client
       .from('invoices')
       .select('*')
       .order('issued_at', { ascending: false });
@@ -645,8 +660,9 @@ export const saveInvoice = async (invoice: InvoiceRecord): Promise<boolean> => {
     else existing.unshift(record);
     localStorage.setItem(INVOICES_KEY, JSON.stringify(existing));
 
-    if (supabase) {
-      const { error } = await supabase
+    const client = await ensureSupabase();
+    if (client) {
+      const { error } = await client
         .from('invoices')
         .upsert(toInvoiceRow(record), { onConflict: 'id' });
       if (!error) {
