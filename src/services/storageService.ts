@@ -109,7 +109,9 @@ export const fetchRegistrationsFromCloud = async (): Promise<RegistrationData[]>
 
     const cloudItems = (data || []).map(fromSupabaseRow);
     const mergedMap = new Map<string, RegistrationData>();
-    for (const item of local) mergedMap.set(item.timestamp, item);
+    for (const item of local) {
+      if (item.syncedToCloud === false) mergedMap.set(item.timestamp, item);
+    }
     for (const item of cloudItems) mergedMap.set(item.timestamp, item);
 
     const merged = Array.from(mergedMap.values());

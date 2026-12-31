@@ -1,5 +1,5 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { createClient, getSupabaseEnv } from '../utils/supabase/client';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { getSupabaseEnv } from '../utils/supabase/client';
 
 const { url: supabaseUrl, key: supabaseAnonKey } = getSupabaseEnv();
 
@@ -11,5 +11,10 @@ export const isSupabaseConfigured = Boolean(
 );
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? (createClient() as unknown as SupabaseClient)
+  ? createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    })
   : null;

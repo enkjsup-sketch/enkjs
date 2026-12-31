@@ -10,7 +10,7 @@ interface MembersShowcaseProps {
 const CARD_TINTS = ['#f3e8ff', '#e8effc', '#fef3c7', '#dcfce7'];
 
 const MembersShowcase: React.FC<MembersShowcaseProps> = ({ registrations, onJoinClick }) => {
-  const displayList = registrations.slice(0, 8);
+  const displayList = registrations;
 
   return (
     <section className="ms-section">

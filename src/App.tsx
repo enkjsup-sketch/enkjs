@@ -15,6 +15,7 @@ import {
   fetchMonthlyDonationsFromCloud,
   fetchNotificationsFromCloud,
   fetchRegistrationsFromCloud,
+  syncUnsyncedData,
 } from './services/storageService';
 
 const MembersShowcase = lazy(() => import('./components/MembersShowcase'));
@@ -60,7 +61,14 @@ export function App() {
     } catch {
       // ignore
     }
-    refreshData();
+    syncUnsyncedData().finally(() => {
+      refreshData();
+    });
+    const onFocus = () => {
+      refreshData();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
   }, []);
 
   const unreadCount = useMemo(
@@ -82,6 +90,7 @@ export function App() {
   const handleNavClick = (target: ViewTab) => {
     setEditingRecord(null);
     setActiveTab(target);
+    refreshData();
     if (target === 'form') {
       setTimeout(() => formSectionRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
     } else if (target === 'members') {
